@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import stat
 import subprocess
-import sys
 
 import pytest
 
@@ -93,14 +92,50 @@ def test_runs_in_empty_tempdir_and_disables_tools(tmp_path):
     lines = observed.splitlines()
     dir_contents = [line for line in lines if line and not line.startswith("ARGS:")]
     assert dir_contents == []
-    # Tools are disabled via the allowedTools flag collected in build_argv.
-    assert "--allowedTools" in observed
+    # Tools are disabled via the --tools flag collected in build_argv.
+    assert "--tools" in observed
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="bash fakes are POSIX")
 def test_build_argv_has_security_flags():
-    argv = claude_code.build_argv("claude-sonnet-4-5")
+    argv = claude_code.build_argv("sonnet")
     assert "-p" in argv
     assert "--output-format" in argv and "json" in argv
-    assert "--allowedTools" in argv
-    assert "--model" in argv and "claude-sonnet-4-5" in argv
+    # `--tools ""` removes every built-in tool.
+    i = argv.index("--tools")
+    assert argv[i + 1] == ""
+    assert "--allowedTools" not in argv
+    assert "--model" in argv and "sonnet" in argv
+
+
+def test_json_error_on_stdout_is_reported(tmp_path):
+    """Claude Code puts errors in the stdout JSON; the message must surface."""
+    fake = _make_fake(
+        tmp_path, "claude_json_err",
+        'cat >/dev/null\n'
+        'echo \'{"type":"result","is_error":true,"result":"model not found: foo"}\'\n'
+        'exit 1\n',
+    )
+    with pytest.raises(Exception) as excinfo:
+        claude_code.generate("p", model="foo", timeout=10, _runner=_runner_for(fake))
+    assert "model not found: foo" in str(excinfo.value)
+
+
+def test_is_error_with_exit_zero_is_failure(tmp_path):
+    fake = _make_fake(
+        tmp_path, "claude_is_error",
+        'cat >/dev/null\n'
+        'echo \'{"type":"result","is_error":true,"result":"Invalid API key - please run /login"}\'\n',
+    )
+    with pytest.raises(NotLoggedInError):
+        claude_code.generate("p", model="m", timeout=10, _runner=_runner_for(fake))
+
+
+def test_japanese_text_round_trips_as_utf8(tmp_path):
+    fake = _make_fake(
+        tmp_path, "claude_ja",
+        'cat >/dev/null\n'
+        'echo \'{"result": "電気化学センサ"}\'\n',
+    )
+    result = claude_code.generate("日本語のプロンプト", model="m", timeout=10,
+                                  _runner=_runner_for(fake))
+    assert result.text == "電気化学センサ"

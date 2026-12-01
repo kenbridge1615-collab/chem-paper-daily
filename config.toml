@@ -28,8 +28,9 @@ max_intros_per_day = 3
 # Generation backend: "claude_code" (default, uses the subscribed Claude plan
 # via `claude -p`, no extra cost) or "api" (metered Anthropic API).
 backend = "claude_code"
-# Model passed to the backend. Sonnet-class by default.
-model = "claude-sonnet-4-5"
+# Model passed to the backend. For claude_code, the alias "sonnet" follows the
+# latest Sonnet on your plan. For the api backend, use a full model id instead.
+model = "sonnet"
 # Timeout in seconds for a single generation call.
 timeout_seconds = 180
 # Max retries after a transient failure (not applied to "not logged in" or

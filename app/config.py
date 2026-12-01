@@ -130,7 +130,7 @@ def load_config(
         balance_window_days=int(genre.get("balance_window_days", 10)),
         max_intros_per_day=int(limits.get("max_intros_per_day", 3)),
         llm_backend=str(llm.get("backend", "claude_code")),
-        llm_model=str(llm.get("model", "claude-sonnet-4-5")),
+        llm_model=str(llm.get("model", "sonnet")),
         llm_timeout_seconds=int(llm.get("timeout_seconds", 180)),
         llm_max_retries=int(llm.get("max_retries", 2)),
         proxy_url_template=str(fulltext.get("proxy_url_template", "")),

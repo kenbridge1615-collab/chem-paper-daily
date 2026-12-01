@@ -14,6 +14,15 @@ from app.llm.base import (
     UsageLimitError,
 )
 
+# config.toml's default model is the Claude Code alias "sonnet". The API needs a
+# full model id, so map the short aliases. Check current ids at
+# https://docs.anthropic.com/en/docs/about-claude/models when switching.
+MODEL_ALIASES = {
+    "sonnet": "claude-sonnet-5-5",
+    "opus": "claude-opus-5-5",
+    "haiku": "claude-haiku-5-5",
+}
+
 
 def generate(
     prompt: str,
@@ -37,6 +46,7 @@ def generate(
             ) from exc
         client = anthropic.Anthropic(api_key=api_key, timeout=timeout)
 
+    model = MODEL_ALIASES.get(model, model)
     try:
         message = client.messages.create(
             model=model,

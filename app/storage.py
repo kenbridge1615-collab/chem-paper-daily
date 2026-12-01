@@ -205,6 +205,9 @@ def try_start_run(conn: sqlite3.Connection, run_date: str) -> bool:
 
     The UNIQUE primary key on run_date makes this atomic, so two processes
     cannot both start the same day's job.
+
+    A finished run that failed (or found nothing) may be claimed again, so a
+    problem can be fixed and the job re-run the same day without a double post.
     """
     try:
         conn.execute(
@@ -214,7 +217,14 @@ def try_start_run(conn: sqlite3.Connection, run_date: str) -> bool:
         conn.commit()
         return True
     except sqlite3.IntegrityError:
-        return False
+        pass
+    cur = conn.execute(
+        """UPDATE job_runs SET started_at=?, finished_at=NULL, result=NULL, log=NULL
+           WHERE run_date=? AND result IN ('failed', 'partial')""",
+        (_now(), run_date),
+    )
+    conn.commit()
+    return cur.rowcount == 1
 
 
 def finish_run(conn: sqlite3.Connection, run_date: str, result: str, log: str) -> None:

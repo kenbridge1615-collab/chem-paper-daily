@@ -100,6 +100,33 @@ def test_same_day_double_run_prevented(cfg, conn, monkeypatch):
     assert storage.count_intros_on(conn, "2026-05-11") == 1
 
 
+def test_failed_day_can_be_rerun_once_fixed(cfg, conn, monkeypatch):
+    """After a failed generation, running again the same day retries; once it
+    succeeds, a further run is skipped (no double post)."""
+    posted = _patch_slack_ok(monkeypatch)
+
+    def fail(paper, c, **kw):
+        raise NotLoggedInError("log in")
+
+    monkeypatch.setattr(daily_job.introduce, "generate_introduction", fail)
+    fetch = RouteFetcher(_empty_routes())
+    first = daily_job.run_once(cfg, conn=conn, fetch=fetch, run_date="2026-05-13")
+    assert first.result == "failed"
+
+    monkeypatch.setattr(
+        daily_job.introduce, "generate_introduction",
+        lambda paper, c, **kw: (_valid_body(), GenerationResult("x", 1, 1, "m")),
+    )
+    second = daily_job.run_once(cfg, conn=conn, fetch=fetch, run_date="2026-05-13")
+    assert second.ran and second.result == "ok"
+
+    third = daily_job.run_once(cfg, conn=conn, fetch=fetch, run_date="2026-05-13")
+    assert third.result == "skipped"
+    assert storage.count_intros_on(conn, "2026-05-13") == 1
+    # One failure notice + one introduction post.
+    assert len(posted) == 2
+
+
 def test_generation_failure_records_and_notifies(cfg, conn, monkeypatch):
     posted = []
     monkeypatch.setattr(notify, "post", lambda url, payload, **kw: posted.append(payload) or True)
